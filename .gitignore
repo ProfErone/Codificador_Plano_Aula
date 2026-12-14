@@ -1,0 +1,9 @@
+fonte/dist/
+fonte/fotos/
+__pycache__/
+*.pyc
+.DS_Store
+# Nunca versionar planos reais, backups ou ZIPs de dados
+BACKUP_*.json
+Planos_de_aula_*.zip
+REG-*.json
