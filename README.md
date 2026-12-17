@@ -4,7 +4,7 @@ Instrumento de análise de conteúdo (Bardin) para codificar planos de aula de L
 
 Pesquisa de mestrado *Do documento à prática: concepções de linguagem em planos de aula de professores de Língua Portuguesa à luz do CBTC*, PPGEd/Unoesc, linha Processos Educativos. Mestranda: Nilma Lutz. Orientadora: Profa. Dra. Erone Hemann Lanes.
 
-Versão 0.9.0-revisao · livro de códigos v3.1 (13/12/2026).
+Versão 0.9.1-revisao · livro de códigos v3.2 (17/12/2026).
 
 ## Como usar
 
