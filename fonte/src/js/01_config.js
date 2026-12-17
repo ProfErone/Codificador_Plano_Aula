@@ -8,12 +8,12 @@
 
 const APP = {
   nome: "Codificador de Planos de Aula",
-  versao: "0.9.0-revisao",
+  versao: "0.9.1-revisao",
   schema: "planos-de-aula/1.0",
   modelo: 1,
   total: 12,
   projeto: "Do documento à prática: concepções de linguagem em planos de aula de professores de Língua Portuguesa à luz do CBTC",
-  livro: "Livro de códigos, versão 3.1 (13/12/2026)"
+  livro: "Livro de códigos, versão 3.2 (17/12/2026)"
 };
 const PREFIXO_LS = "planos:";
 const CHAVE_LS_ANTIGA = "planos_aula_v0";
@@ -117,7 +117,7 @@ const VINCULOS = [
 const ESTADOS = [["V", "Vinculado"], ["PV", "Parcialmente vinculado"], ["NV", "Não vinculado"], ["NVER", "Não verificável"]];
 const rotEstado = c => rotPar(ESTADOS, c);
 const PIOR = { V: 0, PV: 1, NV: 2 };
-const CADEIA = { CF: "Cadeia fechada", CP: "Cadeia parcialmente fechada", CR: "Cadeia rompida" };
+const CADEIA = { CF: "Cadeia fechada", CP: "Cadeia parcialmente fechada", CR: "Cadeia rompida", NVER: "Cadeia não verificável" };
 const RELACAO = { A: "Aproximação", AP: "Aproximação parcial", D: "Distanciamento", T: "Tensão", SR: "Sem relação calculável" };
 
 const REFERENCIAS = [

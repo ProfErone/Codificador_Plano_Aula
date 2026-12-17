@@ -114,8 +114,13 @@ function pintarTexto() {
 function pintarTira() {
   const el = $("#tira"), p = atual(); if (!el || !p) return;
   if (!p.trechos.length) { el.innerHTML = `<p class="muted">Nenhum trecho ainda. Selecione no texto cada habilidade, objeto, conteúdo e segmento do caminho.</p>`; return; }
+  const ro = !editavel(p), nr = (p.plano.nao_registrado || {});
   el.innerHTML = TIPOS.map(T => {
-    const l = doTipo(p, T.c); if (!l.length) return "";
+    const l = doTipo(p, T.c);
+    if (!l.length && (T.c === "O" || T.c === "C")) return `<div class="grupo-tira"><span class="rot">${T.pl}</span><div class="linha">
+      ${chip({ act: "naoreg", v: T.c, on: !!nr[T.c], html: "Não registrado no plano", title: `Marque se o plano não traz ${T.c === "O" ? "objeto de conhecimento" : "conteúdo"}. Os vínculos que dependem dele ficam não verificáveis.`, ro })}
+      ${nr[T.c] ? "" : `<span class="dica">Nenhum selecionado.</span>`}</div></div>`;
+    if (!l.length) return "";
     return `<div class="grupo-tira"><span class="rot">${T.pl}</span><div class="linha">${l.map(e => {
       const err = alertasDe(p, e).some(a => a[0] === "e");
       const rot = rotuloDe(p, e), extra = e.tipo === "S" && e.praticas.length ? " " + e.praticas.join("+") : e.tipo === "H" && e.codigo_bncc ? " " + e.codigo_bncc : "";
@@ -213,10 +218,13 @@ function htmlPla(p, ro) {
       <div class="chips">${CAMPOS_TEXTO.map(([v, n]) => chip({ act: "texto-campo", f: t.k, v, on: t.campo === v, html: esc(n), ro })).join("")}</div>
       ${ro ? "" : `<button class="btn leve p perigo" data-act="texto-remover" data-v="${esc(t.k)}">Remover</button>`}</div>`).join("");
   const lista = l => l.length ? l.map(t => `<li>${esc(t.literal)}</li>`).join("") : `<li class="muted">nenhum selecionado</li>`;
+  const forc = vinculosForcados(p);
   const vinc = H.map(h => {
     const v = pp.vinculos[h.k] || {};
     return `<div class="vinc"><div class="vinc-h"><span class="cod">${esc(rotuloDe(p, h))}${h.codigo_bncc ? " · " + esc(h.codigo_bncc) : ""}</span> <i>${esc(h.literal)}</i></div>
-      ${VINCULOS.map(x => `<div class="vinc-l"><span class="rot" title="${esc(x.d)}">${x.n}</span>
+      ${VINCULOS.map(x => forc[x.c] ? `<div class="vinc-l"><span class="rot" title="${esc(x.d)}">${x.n}</span>
+        <div class="chips"><span class="chip est NVER" aria-pressed="true">Não verificável</span></div>
+        <span class="dica">Calculado: ${esc(forc[x.c])} no plano.</span></div>` : `<div class="vinc-l"><span class="rot" title="${esc(x.d)}">${x.n}</span>
         <div class="chips">${ESTADOS.filter(([c]) => c !== "NVER" || x.c === "v2").map(([c, n]) => chip({ act: "vinculo", f: h.k + "|" + x.c, v: c, on: v[x.c] === c, cls: "est " + c, html: esc(n), ro })).join("")}</div>
         ${v[x.c] === "PV" || v[x.c] === "NV" || v[x.c] === "NVER" || (v[x.c + "j"] || "") ? `<input class="inp" data-vj="${esc(h.k)}|${x.c}" value="${esc(v[x.c + "j"] || "")}" placeholder="Justificativa curta"${ro ? " disabled" : ""}>` : ""}</div>`).join("")}</div>`;
   }).join("");
@@ -241,7 +249,7 @@ function htmlPla(p, ro) {
     <div class="ficha pilha" id="painelPlano"><h2>Cadeia de tradução curricular</h2>
       <p class="dica">Para cada habilidade, o estado de cada vínculo. Parcialmente vinculado e não vinculado pedem justificativa curta.</p>
       <details class="consulta" data-id="elos"${ABERTOS.has("elos") ? " open" : ""}><summary>Ver objetos e conteúdos selecionados</summary>
-        <div class="g2c"><div><span class="rot">Objetos</span><ul class="elos">${lista(O)}</ul></div><div><span class="rot">Conteúdos</span><ul class="elos">${lista(C)}</ul></div></div></details>
+        <div class="g2c"><div><span class="rot">Objetos</span><ul class="elos">${r.naoReg.O ? `<li class="muted">não registrado no plano</li>` : lista(O)}</ul></div><div><span class="rot">Conteúdos</span><ul class="elos">${r.naoReg.C ? `<li class="muted">não registrado no plano</li>` : lista(C)}</ul></div></div></details>
       ${vinc || `<p class="muted">Selecione as habilidades na etapa 2.</p>`}
       ${ajuda("vinc", VINCULOS.map(x => ({ c: x.c.toUpperCase(), n: x.n, d: x.d })))}
       <div class="calcbox">${H.length ? `Vínculos do plano: <b>${VINCULOS.map(x => rotEstado(r.vPlano[x.c]) || "—").join(" · ")}</b>. ${r.cad ? `<b>${CADEIA[r.cad]}</b>.` : ""}` : ""} <span class="dica">Calculado: em cada vínculo, o estado mais frequente; no empate, o pior.</span></div>

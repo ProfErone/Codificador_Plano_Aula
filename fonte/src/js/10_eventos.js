@@ -164,6 +164,7 @@ const ACOES = {
   "texto-novo"() { const p = atual(); if (!editavel(p)) return; p.plano.textos.push(novoTexto()); mudouPlano(p); const l = document.querySelectorAll("[data-texto]"); if (l.length) l[l.length - 1].focus(); },
   "texto-remover"(el) { const p = atual(); if (!editavel(p)) return; p.plano.textos = p.plano.textos.filter(t => t.k !== el.dataset.v); mudouPlano(p); },
   "texto-campo"(el) { const p = atual(); if (!editavel(p)) return; const t = p.plano.textos.find(x => x.k === el.dataset.f); if (!t) return; t.campo = t.campo === el.dataset.v ? "" : el.dataset.v; mudouPlano(p); },
+  naoreg(el) { const p = atual(); if (!editavel(p)) return; const c = el.dataset.v; p.plano.nao_registrado = { O: false, C: false, ...(p.plano.nao_registrado || {}) }; p.plano.nao_registrado[c] = !p.plano.nao_registrado[c]; mudouPlano(p); },
   plano(el) { const p = atual(); if (!editavel(p)) return; const f = el.dataset.f, v = el.dataset.v; p.plano[f] = p.plano[f] === v ? "" : v; mudouPlano(p); },
   vinculo(el) {
     const p = atual(); if (!editavel(p)) return; const [k, c] = el.dataset.f.split("|"), v = el.dataset.v;

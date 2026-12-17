@@ -28,7 +28,7 @@ function novoPlano(codigo, demo = false) {
     key: uid(), modelo: APP.modelo, status: "rascunho", demo, versao: 1, id_registro: null, substitui: null,
     identificacao: { codigo, ano_calibracao: "", data_inicio: "", data_fim: "", n_aulas: "", anonimizado: false },
     texto_plano: "", trechos: [],
-    plano: { textos: [], articulacao: "", desempate: "", conhec_desempate: "", vinculos: {} },
+    plano: { textos: [], articulacao: "", desempate: "", conhec_desempate: "", vinculos: {}, nao_registrado: { O: false, C: false } },
     fechamento: { descricao: { LE: "", PT: "", OR: "", AL: "" }, ur_representativa: "", sintese: "", observacoes: "" },
     criado_em: agora(), atualizado_em: agora(), finalizado_em: null
   };
@@ -89,17 +89,32 @@ function vinculoDoPlano(estados) {
   const max = Math.max(n.V, n.PV, n.NV);
   return ["NV", "PV", "V"].find(x => n[x] === max);          // no empate, o pior
 }
+/* Objeto ou conteúdo não registrado no plano (marca da codificadora, só com o grupo vazio):
+   os vínculos que dependem dele ficam não verificáveis. É cálculo, não sugestão. */
+const naoRegistrado = p => { const n = (p.plano && p.plano.nao_registrado) || {}; return { O: !!n.O && !doTipo(p, "O").length, C: !!n.C && !doTipo(p, "C").length }; };
+function vinculosForcados(p) {
+  const n = naoRegistrado(p), f = {};
+  if (n.O) { f.v1 = "objeto não registrado"; f.v2 = "objeto não registrado"; }
+  if (n.C) { f.v2 = n.O ? "objeto e conteúdo não registrados" : "conteúdo não registrado"; f.v3 = "conteúdo não registrado"; }
+  return f;
+}
+function vinculosDe(p, h) {
+  const v = { ...(p.plano.vinculos[h.k] || {}) };
+  for (const c of Object.keys(vinculosForcados(p))) { v[c] = "NVER"; v[c + "j"] = ""; }
+  return v;
+}
 function cadeiaDe(v) {
   const vals = [v.v1, v.v2, v.v3];
   if (vals.some(x => !x)) return "";
   const usa = vals.filter(x => x !== "NVER");
-  if (!usa.length) return "";
+  if (usa.length < 2) return "NVER";
   if (usa.every(x => x === "V")) return "CF";
   if (usa.filter(x => x === "NV").length >= 2) return "CR";
   return "CP";
 }
 function relacaoDe(conc, cad) {
   if (!conc || !cad) return "";
+  if (cad === "NVER") return "SR";
   if (conc === "ED") return cad === "CF" ? "A" : cad === "CP" ? "AP" : "T";
   if (NAO_INTER.includes(conc)) return "D";
   if (conc === "M") return "T";
@@ -136,7 +151,7 @@ function resumoDoPlano(p) {
   let empateConhec = false, conhec = "";
   if (!al.length) conhec = "NR";
   else if (nArt + nAut === al.length) { if (nArt > nAut) conhec = "Art"; else if (nAut > nArt) conhec = "Aut"; else { empateConhec = true; conhec = p.plano.conhec_desempate || ""; } }
-  const vh = H.map(h => ({ h, v: p.plano.vinculos[h.k] || {} }));
+  const vh = H.map(h => ({ h, v: vinculosDe(p, h) }));
   const vPlano = {}; VINCULOS.forEach(v => { vPlano[v.c] = H.length ? vinculoDoPlano(vh.map(x => x.v[v.c] || "")) : ""; });
   const cad = cadeiaDe(vPlano), rel = relacaoDe(conc, cad);
   const habs = {
@@ -154,7 +169,7 @@ function resumoDoPlano(p) {
     totUR: U.length, semPratica: seg.filter(t => t.sem_pratica).length, nSeg: seg.length,
     retomadas: U.filter(t => t.retomada).length, duvidas: p.trechos.filter(t => t.duvida).length,
     habs, camposPlan, totPal, cobertura: totPal ? Math.min(1, palTr / totPal) : 0,
-    nH: H.length, nO: doTipo(p, "O").length, nC: doTipo(p, "C").length
+    nH: H.length, nO: doTipo(p, "O").length, nC: doTipo(p, "C").length, naoReg: naoRegistrado(p)
   };
 }
 
@@ -196,11 +211,17 @@ function alertasDoPlano(p) {
   if (r.empate && !p.plano.desempate) A.push(["e", "Empate na concepção do plano: responda qual lógica organiza o caminho."]);
   if (r.empateConhec && !p.plano.conhec_desempate) A.push(["e", "Empate entre conhecimentos articulados e autônomos: escolha o do plano."]);
   for (const h of doTipo(p, "H")) {
-    const v = p.plano.vinculos[h.k] || {}, nome = rotuloDe(p, h);
+    const v = vinculosDe(p, h), nome = rotuloDe(p, h), forc = vinculosForcados(p);
     VINCULOS.forEach(x => {
+      if (forc[x.c]) return;
       if (!v[x.c]) A.push(["e", `${nome}: falta o estado do vínculo ${x.n.toLowerCase()}.`]);
       else if ((v[x.c] === "PV" || v[x.c] === "NV") && !(v[x.c + "j"] || "").trim()) A.push(["w", `${nome}: vínculo ${x.n.toLowerCase()} ${rotEstado(v[x.c]).toLowerCase()} sem justificativa.`]);
     });
+  }
+  if (r.naoReg.O || r.naoReg.C) {
+    const q = r.naoReg.O && r.naoReg.C ? "Objeto e conteúdo não registrados" : r.naoReg.O ? "Objeto não registrado" : "Conteúdo não registrado";
+    const ns = Object.keys(vinculosForcados(p)).map(c => c.slice(1)), lista = ns.length > 1 ? ns.slice(0, -1).join(", ") + " e " + ns[ns.length - 1] : ns[0];
+    A.push(["i", `${q} no plano: vínculo${ns.length > 1 ? "s" : ""} ${lista} não verificáve${ns.length > 1 ? "is" : "l"}.${r.cad === "NVER" ? " Cadeia não verificável." : ""}`]);
   }
   if (r.conc === "M") A.push(["w", "Concepção do plano mista: confirme que nenhuma lógica organiza o conjunto."]);
   if (r.reg.length === 1) A.push(["i", "Plano com uma só prática registrada."]);
@@ -223,7 +244,7 @@ function conferencia(p) {
     { t: "Identificação completa (datas e número de aulas" + (ic.calibracao ? ", ano" : "") + ")", ok: !!(id.data_inicio && id.data_fim && ic.dias && String(id.n_aulas).trim() && (!ic.calibracao || id.ano_calibracao)), passo: "doc" },
     { t: "Texto do plano colado", ok: palavras(p.texto_plano) > 0, passo: "doc" },
     { t: "Texto anonimizado confirmado", ok: !!id.anonimizado, passo: "doc" },
-    { t: "Habilidade, objeto e conteúdo selecionados", ok: r.nH > 0 && r.nO > 0 && r.nC > 0, passo: "cod" },
+    { t: "Habilidade, objeto e conteúdo selecionados (ou objeto e conteúdo marcados como não registrados)", ok: r.nH > 0 && (r.nO > 0 || r.naoReg.O) && (r.nC > 0 || r.naoReg.C), passo: "cod" },
     { t: "Pelo menos uma unidade de registro", ok: r.totUR > 0, passo: "cod" },
     { t: pend ? `Trechos sem pendências (${pl(pend, "pendência", "pendências")} agora)` : "Trechos sem pendências", ok: pend === 0, passo: "cod" },
     { t: pendP ? `Perguntas do plano respondidas (${pl(pendP, "pendência", "pendências")} agora)` : "Perguntas do plano respondidas", ok: pendP === 0, passo: "pla" },
@@ -241,9 +262,9 @@ const REGRAS = {
   concepcao_do_plano: "Maioria entre as práticas registradas (ED contra NI; M e SA não contam). Empate: a codificadora diz qual lógica organiza o caminho (ED, NI ou nenhuma = M). Subcategoria do plano: a que passa da metade entre todos os pares NI do plano.",
   articulacao: "Escolha da codificadora para o plano; não se aplica (NA) com uma só prática.",
   conhecimentos_linguisticos: "Maioria entre as unidades de registro com análise linguística (Art contra Aut); empate = escolha da codificadora; sem análise linguística = NR.",
-  vinculos: "Por habilidade; em cada vínculo, o plano recebe o estado mais frequente e, no empate, o pior. Vínculo 2 não verificável fica fora.",
-  cadeia: "CF = três vinculados; CR = dois ou mais não vinculados; CP nos demais casos (inclusive um não vinculado e dois vinculados). Com o vínculo 2 não verificável, usam-se os outros dois.",
-  relacao_cbtc: "ED: CF = A, CP = AP, CR = T. NI (qualquer subcategoria) = D, com registro de coerência interna se CF. M = T. SA = sem relação calculável.",
+  vinculos: "Por habilidade; em cada vínculo, o plano recebe o estado mais frequente e, no empate, o pior. Não verificável (NVER) fica fora. Objeto não registrado no plano: vínculos 1 e 2 = NVER; conteúdo não registrado: vínculos 2 e 3 = NVER (calculado).",
+  cadeia: "Calculada com os vínculos verificáveis: CF = todos vinculados; CR = dois ou mais não vinculados; CP nos demais casos (inclusive um não vinculado e dois vinculados). Com menos de dois vínculos verificáveis, cadeia não verificável (NVER).",
+  relacao_cbtc: "ED: CF = A, CP = AP, CR = T. NI (qualquer subcategoria) = D, com registro de coerência interna se CF. M = T. SA ou cadeia não verificável = sem relação calculável (SR).",
   mensal: "Plano mensal: de 28 a 31 dias corridos entre a data de início e a de fim, contando as duas."
 };
 function registroDe(p) {
@@ -278,7 +299,8 @@ function registroDe(p) {
     textos_de_referencia: p.plano.textos.map(t => ({ id: idT[t.k], nome: t.nome, campo_de_atuacao: rotCampo(t.campo), campo: t.campo })),
     respostas_do_plano: {
       articulacao_escolhida: p.plano.articulacao || "", desempate_concepcao: r.empate ? p.plano.desempate : "", desempate_conhecimentos: r.empateConhec ? p.plano.conhec_desempate : "",
-      vinculos: doTipo(p, "H").map(h => { const v = p.plano.vinculos[h.k] || {}; return { habilidade: ids[h.k], v1: v.v1 || "", v1_justificativa: v.v1j || "", v2: v.v2 || "", v2_justificativa: v.v2j || "", v3: v.v3 || "", v3_justificativa: v.v3j || "" }; })
+      nao_registrado_no_plano: { objeto: naoRegistrado(p).O, conteudo: naoRegistrado(p).C },
+      vinculos: doTipo(p, "H").map(h => { const v = vinculosDe(p, h); return { habilidade: ids[h.k], v1: v.v1 || "", v1_justificativa: v.v1j || "", v2: v.v2 || "", v2_justificativa: v.v2j || "", v3: v.v3 || "", v3_justificativa: v.v3j || "" }; })
     },
     fechamento: {
       descricao_do_registro: Object.fromEntries(r.reg.map(c => [c, f.descricao[c] || ""])),
@@ -362,7 +384,7 @@ function desmontar(o) {
   return {
     identificacao: { codigo: pa.codigo || "", ano_calibracao: pa.ano_calibracao || "", data_inicio: pa.data_inicio || "", data_fim: pa.data_fim || "", n_aulas: pa.n_aulas || "", anonimizado: !!pa.texto_anonimizado_confirmado },
     texto_plano: o.texto_plano || "", trechos: tr,
-    plano: { textos: (o.textos_de_referencia || []).map(t => ({ k: t.id, nome: t.nome, campo: t.campo || "" })), articulacao: rp.articulacao_escolhida || "", desempate: rp.desempate_concepcao || "", conhec_desempate: rp.desempate_conhecimentos || "", vinculos: vinc },
+    plano: { textos: (o.textos_de_referencia || []).map(t => ({ k: t.id, nome: t.nome, campo: t.campo || "" })), articulacao: rp.articulacao_escolhida || "", desempate: rp.desempate_concepcao || "", conhec_desempate: rp.desempate_conhecimentos || "", vinculos: vinc, nao_registrado: { O: !!(rp.nao_registrado_no_plano || {}).objeto, C: !!(rp.nao_registrado_no_plano || {}).conteudo } },
     fechamento: { descricao: desc, ur_representativa: fe.ur_representativa_id || "", sintese: fe.sintese_uma_frase || "", observacoes: fe.observacoes || "" }
   };
 }
